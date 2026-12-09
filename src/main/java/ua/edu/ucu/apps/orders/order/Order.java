@@ -1,61 +1,55 @@
 package ua.edu.ucu.apps.orders.order;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import ua.edu.ucu.apps.orders.delivery.Delivery;
 import ua.edu.ucu.apps.orders.payment.Payment;
 
-/**
- * Context for two strategies (payment, delivery) and the subject for observers.
- * TODO: implement. See the class diagram in the README and OrderTest.
- */
 public class Order {
+    private static final AtomicLong NEXT_ID = new AtomicLong();
+    private final long id = NEXT_ID.getAndIncrement();
+    private final List<Item> items = new ArrayList<>();
+    private final List<OrderObserver> observers = new ArrayList<>();
+    private Payment payment;
+    private Delivery delivery;
+    private OrderStatus status = OrderStatus.NEW;
+    private String trackingNote;
 
-    public long getId() {
-        throw new UnsupportedOperationException("TODO");
-    }
-
-    public void addItem(Item item) {
-        throw new UnsupportedOperationException("TODO");
-    }
-
-    public void removeItem(Item item) {
-        throw new UnsupportedOperationException("TODO");
-    }
-
-    public List<Item> getItems() {
-        throw new UnsupportedOperationException("TODO");
-    }
-
-    public void setPaymentStrategy(Payment payment) {
-        throw new UnsupportedOperationException("TODO");
-    }
-
-    public void setDeliveryStrategy(Delivery delivery) {
-        throw new UnsupportedOperationException("TODO");
-    }
-
+    public long getId() { return id; }
+    public void addItem(Item item) { items.add(item); }
+    public void removeItem(Item item) { items.remove(item); }
+    public List<Item> getItems() { return List.copyOf(items); }
+    public void setPaymentStrategy(Payment payment) { this.payment = payment; }
+    public void setDeliveryStrategy(Delivery delivery) { this.delivery = delivery; }
     public double calculateTotalPrice() {
-        throw new UnsupportedOperationException("TODO");
+        return items.stream().mapToDouble(Item::price).sum();
+    }
+    public OrderStatus getStatus() { return status; }
+    public String getTrackingNote() { return trackingNote; }
+    public void subscribe(OrderObserver observer) { observers.add(observer); }
+    public void unsubscribe(OrderObserver observer) { observers.remove(observer); }
+
+    private void changeStatus(OrderStatus next) {
+        if (status == next) return;
+        status = next;
+        for (OrderObserver observer : List.copyOf(observers)) {
+            observer.update(this, next);
+        }
     }
 
-    public OrderStatus getStatus() {
-        throw new UnsupportedOperationException("TODO");
-    }
-
-    public String getTrackingNote() {
-        throw new UnsupportedOperationException("TODO");
-    }
-
-    public void subscribe(OrderObserver observer) {
-        throw new UnsupportedOperationException("TODO");
-    }
-
-    public void unsubscribe(OrderObserver observer) {
-        throw new UnsupportedOperationException("TODO");
-    }
-
-    /** Pays, then delivers, notifying observers of each status. Returns false if the payment is declined. */
     public boolean processOrder() {
-        throw new UnsupportedOperationException("TODO");
+        if (payment == null || delivery == null || items.isEmpty()) {
+            throw new IllegalStateException("Items, payment and delivery are required");
+        }
+        trackingNote = null;
+        if (!payment.pay(calculateTotalPrice())) {
+            changeStatus(OrderStatus.PAYMENT_FAILED);
+            return false;
+        }
+        changeStatus(OrderStatus.PAID);
+        trackingNote = delivery.deliver(getItems());
+        changeStatus(OrderStatus.SHIPPED);
+        return true;
     }
 }

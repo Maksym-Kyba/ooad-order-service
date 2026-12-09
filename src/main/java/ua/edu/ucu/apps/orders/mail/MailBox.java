@@ -1,22 +1,27 @@
 package ua.edu.ucu.apps.orders.mail;
 
-/** Collects what has to be sent; sendAll() writes each letter with its strategy and sends it. TODO: implement. */
+import java.util.ArrayDeque;
+import java.util.Queue;
+
 public class MailBox {
+    private final MailTemplates templates;
+    private final MailSender sender;
+    private final Queue<MailInfo> pending = new ArrayDeque<>();
 
     public MailBox(MailTemplates templates, MailSender sender) {
-        // TODO
+        this.templates = templates;
+        this.sender = sender;
     }
+    public void addMailInfo(MailInfo info) { pending.add(info); }
+    public int size() { return pending.size(); }
 
-    public void addMailInfo(MailInfo info) {
-        throw new UnsupportedOperationException("TODO");
-    }
-
-    public int size() {
-        throw new UnsupportedOperationException("TODO");
-    }
-
-    /** Sends everything and empties the box. Returns how many letters were sent. */
     public int sendAll() {
-        throw new UnsupportedOperationException("TODO");
+        int sent = 0;
+        while (!pending.isEmpty()) {
+            sender.send(templates.create(pending.element()));
+            pending.remove();
+            sent++;
+        }
+        return sent;
     }
 }
